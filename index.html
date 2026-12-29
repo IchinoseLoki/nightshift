@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nightshift · Queue replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -5%,#102e48,transparent 62%),#080e18;color:#eaf3ff;font:15px/1.55 system-ui,sans-serif;--muted:#a0b2c7;--line:#283e55;--ice:#80e6ff;font-variant-numeric:tabular-nums}
+main{width:min(1100px,94%);margin:28px auto 40px}header,.row,.buttons,.scenario{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.row{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,34px);letter-spacing:-1px;font-weight:650}h1 span,.ice{color:var(--ice)}h2{font-size:17px}
+small,.mono{font:12px/1.6 ui-monospace,monospace;letter-spacing:.07em;color:var(--muted)}
+.mono{font-size:14px}p{color:var(--muted)}button{font:550 14px/1.35 system-ui;color:#d0dfef;padding:9px 14px;border:1px solid var(--line);background:#111e31;border-radius:8px;cursor:pointer}
+button:focus-visible{outline:2px solid white;outline-offset:2px}button:hover{border-color:var(--ice)}button:disabled{cursor:default;opacity:.38}
+button[aria-pressed=true]{color:var(--ice);background:#16324b;border-color:#53b9e0}#next{color:#092134;background:var(--ice)}
+.scenario{margin:22px 0}.panel{border:1px solid var(--line);background:#0e1929e8;padding:22px;border-radius:14px}
+#steps{margin:34px 0 25px;display:flex;justify-content:space-between;align-items:center;gap:0}
+.mark{width:37px;height:37px;padding:0;position:relative;border-radius:50%;background:#101a27}
+.mark span{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font:12px monospace;white-space:nowrap}
+.mark.past{border-color:#669dbc;background:#143149;color:#c1f8ff}
+.mark[aria-current]{background:#a4eeff;color:#032637;border:3px solid #3a7594;box-shadow:0 0 20px #49c8ff80}
+.mark[aria-current] span{color:var(--ice)}
+.track{height:2px;flex:1;background:#23384c}.track.past{background:linear-gradient(90deg,#4c92b3,#7be0ff)}
+#caption{font-size:clamp(19px,3vw,25px);line-height:1.4;letter-spacing:-.45px;min-height:3em;color:#f2f7fe;max-width:800px}
+#summary{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:6px 0 24px;padding-top:18px;border-top:1px solid var(--line)}
+#summary strong{display:block;font-size:22px;font-weight:550}
+#log{margin-top:18px}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+tbody{font-family:ui-monospace,monospace}th,td{padding:9px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--muted)}tr:last-child td{border:0}
+.state-done{color:#7fe7c0}.state-ready{color:#d2a5ff}.state-running{color:var(--ice)}.state-dead{color:#ff947f}
+footer{font-size:13px;color:var(--muted);margin:16px 2px}
+@media(max-width:620px){.panel{padding:15px}button{font-size:13px;padding:8px 10px}#summary{grid-template-columns:1fr 1fr;gap:12px}.mark{width:30px;height:30px}.scenario{gap:6px}table{font-size:12px}.row .mono{font-size:12px}#caption{min-height:4.5em}main{margin-top:16px}}
+</style></head>
+<body>
+<main>
+<header><h1><span>↯</span> Nightshift</h1><small>PYTHON / SQLITE &nbsp;·&nbsp; RECORDED RUN</small></header>
+<p>Trace one thumbnail job through the queue.</p>
+<div class="scenario" aria-label="Scenarios">
+<button data-mode="recovery">Worker crash</button><button data-mode="retry">Retry limit</button><button data-mode="renew">Lease extension</button>
+</div>
+<div class="panel">
+<div class="row"><span class="mono">thumbnail:42</span><span class="mono" id="position"></span></div>
+<div id="steps" aria-label="Select a step"></div>
+<div aria-live="polite"><p id="caption"></p><div id="summary"></div></div>
+<div class="row">
+<button id="restart">↺ Restart</button><div class="buttons"><button id="back">Back</button><button id="next">Next step →</button></div></div>
+</div>
+<section class="panel" id="log">
+<div class="row"><h2>Committed events</h2><small id="count"></small></div>
+<table><thead><tr><th>Time</th><th>Event</th><th>Worker</th><th>Attempt</th></tr></thead><tbody id="events"></tbody></table>
+</section>
+<footer>These traces were recorded by demo.py against a temporary SQLite database with a controlled clock. A lease reserves a job until its deadline. Rejected requests leave the event log unchanged.</footer>
+</main>
+<script id="records" type="application/json">{"recovery":[{"t":0,"label":"A thumbnail job enters the queue.","state":"ready","worker":null,"attempt":0,"deadline":null,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0}]},{"t":1,"label":"Koi claims the job for five seconds.","state":"running","worker":"Koi","attempt":1,"deadline":6.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1}]},{"t":4,"label":"Koi stops responding. The active lease keeps Lynx from claiming the job.","state":"running","worker":"Koi","attempt":1,"deadline":6.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1}]},{"t":6,"label":"The lease expires. Lynx claims the same job on attempt two.","state":"running","worker":"Lynx","attempt":2,"deadline":11.0,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":6.0,"action":"expired","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":6.0,"action":"claimed","worker":"Lynx","attempt":2}]},{"t":7,"label":"Koi returns late. Its completion is rejected, preserving the new claim.","state":"running","worker":"Lynx","attempt":2,"deadline":11.0,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":6.0,"action":"expired","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":6.0,"action":"claimed","worker":"Lynx","attempt":2}]},{"t":9,"label":"Lynx finishes the thumbnail. The queue records completion.","state":"done","worker":null,"attempt":2,"deadline":null,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":6.0,"action":"expired","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":6.0,"action":"claimed","worker":"Lynx","attempt":2},{"seq":5,"job_id":1,"at":9.0,"action":"done","worker":"Lynx","attempt":2}]}],"retry":[{"t":0,"label":"A thumbnail job enters the queue.","state":"ready","worker":null,"attempt":0,"deadline":null,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0}]},{"t":1,"label":"Koi claims the job for five seconds.","state":"running","worker":"Koi","attempt":1,"deadline":6.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1}]},{"t":2,"label":"The first attempt fails. The queue waits one second.","state":"ready","worker":null,"attempt":1,"deadline":null,"available":3.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1}]},{"t":3,"label":"Lynx begins the second attempt.","state":"running","worker":"Lynx","attempt":2,"deadline":33.0,"available":3.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":3.0,"action":"claimed","worker":"Lynx","attempt":2}]},{"t":4,"label":"The delay doubles to two seconds.","state":"ready","worker":null,"attempt":2,"deadline":null,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":3.0,"action":"claimed","worker":"Lynx","attempt":2},{"seq":5,"job_id":1,"at":4.0,"action":"retry","worker":"Lynx","attempt":2}]},{"t":6,"label":"Koi takes the last allowed attempt.","state":"running","worker":"Koi","attempt":3,"deadline":36.0,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":3.0,"action":"claimed","worker":"Lynx","attempt":2},{"seq":5,"job_id":1,"at":4.0,"action":"retry","worker":"Lynx","attempt":2},{"seq":6,"job_id":1,"at":6.0,"action":"claimed","worker":"Koi","attempt":3}]},{"t":8,"label":"The retry limit is reached. The job remains available for inspection.","state":"dead","worker":null,"attempt":3,"deadline":null,"available":8.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":3.0,"action":"claimed","worker":"Lynx","attempt":2},{"seq":5,"job_id":1,"at":4.0,"action":"retry","worker":"Lynx","attempt":2},{"seq":6,"job_id":1,"at":6.0,"action":"claimed","worker":"Koi","attempt":3},{"seq":7,"job_id":1,"at":8.0,"action":"dead","worker":"Koi","attempt":3}]}],"renew":[{"t":0,"label":"A thumbnail job enters the queue.","state":"ready","worker":null,"attempt":0,"deadline":null,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0}]},{"t":1,"label":"Koi claims the job for five seconds.","state":"running","worker":"Koi","attempt":1,"deadline":6.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1}]},{"t":5,"label":"Koi extends the lease for a large thumbnail.","state":"running","worker":"Koi","attempt":1,"deadline":12.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":5.0,"action":"renewed","worker":"Koi","attempt":1}]},{"t":7,"label":"Lynx still cannot claim the job after the original deadline.","state":"running","worker":"Koi","attempt":1,"deadline":12.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":5.0,"action":"renewed","worker":"Koi","attempt":1}]},{"t":10,"label":"The original worker completes the job before the new deadline.","state":"done","worker":null,"attempt":1,"deadline":null,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":5.0,"action":"renewed","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":10.0,"action":"done","worker":"Koi","attempt":1}]}]}</script>
+<script>
+const traces=JSON.parse(document.getElementById('records').textContent);
+const $=name=>document.getElementById(name);
+const tabs=[...document.querySelectorAll('[data-mode]')];
+let mode='recovery',cursor=3;
+function show(){
+  const trace=traces[mode],step=trace[cursor];
+  tabs.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===mode)));
+  $('position').textContent='Step '+(cursor+1)+' / '+trace.length+' · T+'+step.t+'s';
+  $('caption').textContent=step.label;
+  $('steps').replaceChildren();
+  trace.forEach((entry,i)=>{
+    if(i){
+      const track=document.createElement('i');
+      track.className=i<=cursor?'track past':'track';
+      $('steps').append(track);
+    }
+    const dot=document.createElement('button');
+    dot.className=i<cursor?'mark past':'mark';
+    dot.setAttribute('aria-label','Step '+(i+1)+' at '+entry.t+' seconds');
+    if(i===cursor)dot.setAttribute('aria-current','step');
+    dot.innerHTML='<span>+'+entry.t+'s</span>'+(i+1);
+    dot.onclick=()=>{cursor=i;show();$('steps').querySelector('[aria-current]').focus()};
+    $('steps').append(dot);
+  });
+  const delay=step.state==='ready'&&step.available>step.t;
+  const seconds=delay?step.available:step.deadline;
+  const fields=[['State',step.state],['Worker',step.worker||'—'],['Attempt',step.attempt+' / 3'],[delay?'Retry at':'Lease ends',seconds?'T+'+seconds+'s':'—']];
+  $('summary').innerHTML=fields.map(([k,v],i)=>'<div><small>'+k.toUpperCase()+'</small><strong class="'+(i?'':'state-'+step.state)+'">'+v+'</strong></div>').join('');
+  $('events').replaceChildren();
+  for(const event of step.events){
+    const tr=$('events').insertRow();
+    for(const v of ['+'+event.at+'s',event.action,event.worker||'—',event.attempt||'—'])tr.insertCell().textContent=v;
+    tr.cells[1].className='ice';
+  }
+  $('count').textContent=step.events.length+' EVENTS';
+  $('back').disabled=cursor===0;
+  $('next').disabled=cursor===trace.length-1;
+}
+for(const button of tabs)button.onclick=()=>{mode=button.dataset.mode;cursor=0;show()};
+$('next').onclick=()=>{cursor++;show()};
+$('back').onclick=()=>{cursor--;show()};
+$('restart').onclick=()=>{cursor=0;show()};
+show();
+</script>
+</body></html>
