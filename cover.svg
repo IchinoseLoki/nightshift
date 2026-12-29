@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img">
+<title>Nightshift · A job queue that survives a worker crash.</title>
+<defs>
+<clipPath id="mask"><rect width="1280" height="320" rx="20"/></clipPath>
+<linearGradient id="veil"><stop stop-color="#0d101b" offset=".38"/><stop offset=".59" stop-color="#0d101b" stop-opacity=".67"/><stop offset=".75" stop-color="#0d101b" stop-opacity="0"/></linearGradient>
+</defs>
+<g clip-path="url(#mask)">
+<rect width="1280" height="320" fill="#0d101b"/>
+<g transform="translate(451 -14) scale(1.02 1)"><defs><radialGradient id="cloud"><stop stop-color="#125571"/><stop offset="1" stop-color="#0c1327"/></radialGradient><linearGradient id="tile" x2="0" y2="1"><stop stop-color="#2786b7"/><stop offset="1" stop-color="#182f69"/></linearGradient></defs><ellipse cx="647" cy="166" rx="340" ry="265" fill="url(#cloud)"/>
+<g fill="none" stroke-width="1" stroke="#55b9fc" opacity=".21"><path d="M394 -220l435 218 M394 10l435-218"/><path d="M394 -182l435 218 M394 48l435-218"/><path d="M394 -144l435 218 M394 86l435-218"/><path d="M394 -106l435 218 M394 124l435-218"/><path d="M394 -68l435 218 M394 162l435-218"/><path d="M394 -30l435 218 M394 200l435-218"/><path d="M394 8l435 218 M394 238l435-218"/><path d="M394 46l435 218 M394 276l435-218"/><path d="M394 84l435 218 M394 314l435-218"/><path d="M394 122l435 218 M394 352l435-218"/><path d="M394 160l435 218 M394 390l435-218"/><path d="M394 198l435 218 M394 428l435-218"/><path d="M394 236l435 218 M394 466l435-218"/><path d="M394 274l435 218 M394 504l435-218"/></g>
+<g stroke="#a0f2ff" stroke-width="2" fill="none"><path d="M389 175L499 230 619 170 832 277M482 0L663 90 825 9M450 313L642 216 823 307" stroke-dasharray="6 7"/>
+<g transform="translate(634 238)"><path d="M-107 0V24L0 79 107 24V0L0 55Z" fill="#0c2345"/><path d="M0-55L107 0 0 55 -107 0Z" fill="url(#tile)"/><path d="M0 55V79"/><path d="M-90 22L-59 38" stroke="#88f8ff" stroke-width="5"/><circle cx="86" cy="21" r="4" fill="#72ffd8"/></g><g transform="translate(634 183)"><path d="M-107 0V24L0 79 107 24V0L0 55Z" fill="#0c2345"/><path d="M0-55L107 0 0 55 -107 0Z" fill="url(#tile)"/><path d="M0 55V79"/><path d="M-90 22L-59 38" stroke="#88f8ff" stroke-width="5"/><circle cx="86" cy="21" r="4" fill="#72ffd8"/></g><g transform="translate(634 128)"><path d="M-107 0V24L0 79 107 24V0L0 55Z" fill="#0c2345"/><path d="M0-55L107 0 0 55 -107 0Z" fill="url(#tile)"/><path d="M0 55V79"/><path d="M-90 22L-59 38" stroke="#88f8ff" stroke-width="5"/><circle cx="86" cy="21" r="4" fill="#72ffd8"/></g>
+<path d="M634 94L695 127 634 158 573 127Z" fill="#122646"/><path d="M602 127L624 138 666 116" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="499" cy="230" r="6" fill="#9ff8ff"/><circle cx="762" cy="40" r="6" fill="#9ff8ff"/></g></g>
+<rect width="1280" height="320" fill="url(#veil)"/>
+<g font-family="Arial,DejaVu Sans,sans-serif">
+<g stroke="#91e7ff" stroke-width="2"><path d="M65 67H133"/><path fill="#91e7ff" d="M65 60L72 67 65 74 58 67Z"/></g>
+<text x="154" y="74" font-weight="bold" font-size="21" fill="#91e7ff" letter-spacing="4">PYTHON  /  SQLITE</text>
+<text x="55" y="185" font-weight="bold" font-size="95" fill="white" letter-spacing="-3">Nightshift</text>
+<text x="60" y="254" font-size="30" fill="#d6def0">A job queue that survives a worker crash.</text>
+</g></g></svg>
