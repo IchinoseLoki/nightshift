@@ -1,57 +1,102 @@
-![Nightshift · A job queue that survives a worker crash.](./cover.svg)
+![Nightshift · A job queue that survives a worker crash](./cover.svg)
 
-Nightshift is a Python job queue that keeps work in SQLite. If a worker crashes, another can pick up its job when the claim expires. Open the replay and step through **Worker crash** to watch the handoff, one event at a time.
+# Nightshift
 
-## Run it
+What happens if a worker crashes halfway through a job? Nightshift keeps the job in a local SQLite database. A second worker can pick it up once the first worker's time runs out.
 
-Use Python 3.10 or newer with the standard SQLite module. No package installation is needed.
+## Watch a job change hands
+
+You can try this part in a browser without installing Python.
+
+1. [Download Nightshift](https://github.com/IchinoseLoki/nightshift/archive/refs/heads/main.zip), unzip it and double-click `index.html`.
+2. Choose **Worker crash**, then **Restart** to go back to the beginning.
+3. Click **Next step** until the clock reaches **T+6s**. The worker changes from **Koi** to **Lynx**. The job is still `thumbnail:42`, now on its second attempt.
+4. Go forward one more step. Koi comes back late and tries to finish the job. Watch the event list stay the same. Only Lynx can finish it now.
+
+This is a recording of a real queue run with a simulated clock. You can also replay **Retry limit** and **Lease extension**. The page never connects to your own database.
+
+## Run the queue yourself
+
+You'll need [Python](https://www.python.org/downloads/) 3.10 or newer with SQLite support. There's nothing to install with `pip`.
+
+Open the folder containing `demo.py` and `nightshift.py`. On Windows, type `cmd` into the File Explorer address bar and press Enter. On macOS or Linux, open Terminal, type `cd` and a space, then drag the folder into the window and press Enter.
+
+Run the command for your system.
+
+**Windows**
+
+```bat
+py demo.py > traces.json
+```
+
+**macOS or Linux**
 
 ```sh
-python demo.py
-python -m unittest -v
-python nightshift.py put cover-42 '{"image":"lake.svg"}'
-python nightshift.py show 1
+python3 demo.py > traces.json
 ```
 
-The demo uses a temporary database and an adjustable clock. Open `index.html` to step through recordings of the same three scenarios. Run `python demo.py > traces.json` to inspect fresh traces. The replay page contains a snapshot and never connects to your database.
+Open `traces.json` in a text editor and search for `Lynx`. You'll find the same handoff you saw in the browser. The script uses a temporary database. Running it again replaces `traces.json` and leaves the browser replay unchanged.
 
-## Write a worker
+<details>
+<summary><strong>Write a worker that finishes one job</strong></summary>
+
+Save this as `worker.py` next to `nightshift.py`. The example uses a temporary folder so you can run it repeatedly with a fresh queue.
 
 ```python
-from nightshift import LeaseLost, Queue
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from nightshift import Queue
 
-queue = Queue("nightshift.sqlite3")
-queue.enqueue("cover-42", {"image": "lake.svg"})
+with TemporaryDirectory() as folder:
+    queue = Queue(Path(folder) / "demo.sqlite3")
+    job_id = queue.enqueue("cover-42", {"image": "lake.svg"})
+    job = queue.claim("Lynx", lease=30)
 
-def run_one(render):
-    job = queue.claim("worker-a", lease=30)
-    if job is None:
-        return False
-    try:
-        try:
-            render(job.payload, job.job_id)
-        except Exception as exc:
-            queue.fail(job, type(exc).__name__)
-        else:
-            queue.complete(job)
-    except LeaseLost:
-        # Another attempt can own this job. Do not settle the stale claim.
-        return False
-    return True
+    if job is not None:
+        print("Processing", job.payload["image"])
+        queue.complete(job)
+        print(queue.snapshot(job_id)["state"])
 ```
 
-A worker invokes your own handler. The queue never executes shell commands. The CLI only enqueues, inspects and releases expired jobs.
+Run `py worker.py` on Windows or `python3 worker.py` on macOS or Linux. It prints two lines.
 
-## Semantics
+```text
+Processing lake.svg
+done
+```
 
-- A key identifies one JSON payload for the lifetime of the database. Repeating that request returns the original ID, even after completion. A conflicting payload raises an error.
-- A claim is a time-limited reservation. Jobs run outside the transaction. The job ID, worker name and attempt number must still match when a worker completes, fails or extends the claim.
-- Expired claims are released on the next claim or explicit `reap()`. At the exact deadline the old claim is already invalid. A snapshot only observes persisted state.
-- Failure delays start at one second, double on each retry and stop growing at five minutes. Expirations and failures both consume attempts. Jobs stop in the `dead` state when attempts run out.
-- A write uses `BEGIN IMMEDIATE`. Separate worker connections serialize claim selection and updates. A failed event insertion rolls back the state change.
+The example only prints the filename. To process a real image, replace that first `print` with your own code. Call `queue.fail(job, "reason")` if it fails. If the lease has already expired, the queue raises `LeaseLost`. Let the current worker finish instead.
 
-### Limits
+</details>
 
-This is a single-host queue for trusted local workers. Use a local disk and a stable system clock. SQLite serializes writers. The event table retains history until the operator archives it. Job payloads and error text are stored unencrypted, so exclude secrets.
+<details>
+<summary><strong>Keep jobs between runs</strong></summary>
 
-Delivery is **at least once** within the retry budget. If an external operation succeeds and the worker crashes before acknowledging it, the operation can run again. Use the stable job ID to deduplicate effects in the handler. There is no claim of exactly-once execution or distributed consensus.
+Use `Queue("nightshift.sqlite3")` to keep jobs on disk. The command line uses that filename by default. From a macOS or Linux shell, you can add a job and inspect it with these commands.
+
+```sh
+python3 nightshift.py put cover-42 '{"image":"lake.svg"}'
+python3 nightshift.py show 1
+```
+
+Use the ID returned by `put` if it differs from `1`. A new job starts in `ready`. The command line can add, inspect and release expired jobs, but you need a worker to process them.
+
+</details>
+
+<details>
+<summary><strong>How retries work and what to watch out for</strong></summary>
+
+- A lease reserves a job for a limited time. The next `claim()` or `reap()` releases expired jobs. Calling `snapshot()` only reads the current state.
+- Retrying a failed job takes one second at first. The delay doubles on each failure up to five minutes. Failures and expired leases both count toward the attempt limit. Jobs that reach it end in `dead`.
+- Reusing a key with the same payload returns the original job ID. Reusing it with a different payload raises an error.
+- A worker could finish an external action and crash before recording completion. Use the job ID to prevent duplicate effects, especially for actions like sending email.
+- Keep the database on a local disk with trusted workers on one machine. SQLite serializes writes. A job change and its event commit together. Payloads and error messages are stored in plain text, so leave secrets out.
+
+</details>
+
+<details>
+<summary><strong>Run the tests</strong></summary>
+
+In the project folder, run `py -m unittest -v` on Windows or `python3 -m unittest -v` on macOS or Linux. Look for nine tests followed by `OK`.
+
+</details>
