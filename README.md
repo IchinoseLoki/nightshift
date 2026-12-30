@@ -1,6 +1,8 @@
-![Nightshift · A job queue that survives a worker crash](./cover.svg)
-
 # Nightshift
+
+**[Run online →](https://ichinoseloki.github.io/nightshift/)** &nbsp; · &nbsp; **[Download ZIP ↓](https://github.com/IchinoseLoki/nightshift/archive/refs/heads/main.zip)**
+
+[![Nightshift · A job queue that survives a worker crash](./cover.svg)](https://ichinoseloki.github.io/nightshift/)
 
 What happens if a worker crashes halfway through a job? Nightshift keeps the job in a local SQLite database. A second worker can pick it up once the first worker's time runs out.
 
@@ -8,14 +10,22 @@ What happens if a worker crashes halfway through a job? Nightshift keeps the job
 
 You can try this part in a browser without installing Python.
 
-1. [Download Nightshift](https://github.com/IchinoseLoki/nightshift/archive/refs/heads/main.zip), unzip it and double-click `index.html`.
+1. [Open Nightshift](https://ichinoseloki.github.io/nightshift/).
 2. Choose **Worker crash**, then **Restart** to go back to the beginning.
 3. Click **Next step** until the clock reaches **T+6s**. The worker changes from **Koi** to **Lynx**. The job is still `thumbnail:42`, now on its second attempt.
 4. Go forward one more step. Koi comes back late and tries to finish the job. Watch the event list stay the same. Only Lynx can finish it now.
 
 This is a recording of a real queue run with a simulated clock. You can also replay **Retry limit** and **Lease extension**. The page never connects to your own database.
 
-## Run the queue yourself
+## Try the live queue
+
+Choose **Start live queue**. Your browser loads Python and SQLite through Pyodide and runs [nightshift.py](./nightshift.py) in this tab. Choose **Claim as Koi**, advance the clock by five seconds, then **Claim as Lynx**. Try to finish the old job as Koi. The queue rejects the expired claim.
+
+The live database is temporary. Reloading the page clears it. The recorded scenarios work offline if you extract the ZIP and open `index.html`. The live queue needs an internet connection to load its runtime.
+
+## Run the queue on your computer
+
+[Download the ZIP](https://github.com/IchinoseLoki/nightshift/archive/refs/heads/main.zip) and extract it.
 
 You'll need [Python](https://www.python.org/downloads/) 3.10 or newer with SQLite support. There's nothing to install with `pip`.
 
