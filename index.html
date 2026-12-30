@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nightshift · Queue replay</title>
+<title>Nightshift · Queue lab</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -5%,#102e48,transparent 62%),#080e18;color:#eaf3ff;font:15px/1.55 system-ui,sans-serif;--muted:#a0b2c7;--line:#283e55;--ice:#80e6ff;font-variant-numeric:tabular-nums}
 main{width:min(1100px,94%);margin:28px auto 40px}header,.row,.buttons,.scenario{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
@@ -25,28 +25,88 @@ tbody{font-family:ui-monospace,monospace}th,td{padding:9px 0;border-bottom:1px s
 .state-done{color:#7fe7c0}.state-ready{color:#d2a5ff}.state-running{color:var(--ice)}.state-dead{color:#ff947f}
 footer{font-size:13px;color:var(--muted);margin:16px 2px}
 @media(max-width:620px){.panel{padding:15px}button{font-size:13px;padding:8px 10px}#summary{grid-template-columns:1fr 1fr;gap:12px}.mark{width:30px;height:30px}.scenario{gap:6px}table{font-size:12px}.row .mono{font-size:12px}#caption{min-height:4.5em}main{margin-top:16px}}
+[hidden]{display:none!important}
+#live{border-color:#59b1c7;color:#98eeff}
+#notice{margin:-9px 0 16px;overflow-wrap:anywhere}
+#actions,.timebar{display:grid;gap:10px}
+.timebar{margin-top:18px;grid-template-columns:repeat(3,max-content)}
+#clock{border-top:1px solid var(--line);padding-top:20px}
+#clock .buttons button:first-child{background:var(--ice);color:#092134}
+@media(max-width:550px){.timebar{grid-template-columns:repeat(2,1fr)}#clock .buttons{display:grid;grid-template-columns:1fr 1fr}}
 </style></head>
 <body>
 <main>
-<header><h1><span>↯</span> Nightshift</h1><small>PYTHON / SQLITE &nbsp;·&nbsp; RECORDED RUN</small></header>
+<header><h1><span>↯</span> Nightshift</h1><small id="kind">PYTHON / SQLITE &nbsp;·&nbsp; RECORDED RUN</small></header>
 <p>Trace one thumbnail job through the queue.</p>
 <div class="scenario" aria-label="Scenarios">
 <button data-mode="recovery">Worker crash</button><button data-mode="retry">Retry limit</button><button data-mode="renew">Lease extension</button>
+<button id="live">Start live queue</button>
 </div>
+<p role="status" id="notice"></p>
 <div class="panel">
 <div class="row"><span class="mono">thumbnail:42</span><span class="mono" id="position"></span></div>
 <div id="steps" aria-label="Select a step"></div>
 <div aria-live="polite"><p id="caption"></p><div id="summary"></div></div>
-<div class="row">
+<div id="clock" hidden>
+<div id="actions"></div>
+<div class="timebar"><button id="second">+1 second</button><button id="advance">+5 seconds</button><button id="fresh">New job</button></div>
+</div>
+<div id="playback" class="row">
 <button id="restart">↺ Restart</button><div class="buttons"><button id="back">Back</button><button id="next">Next step →</button></div></div>
 </div>
 <section class="panel" id="log">
 <div class="row"><h2>Committed events</h2><small id="count"></small></div>
 <table><thead><tr><th>Time</th><th>Event</th><th>Worker</th><th>Attempt</th></tr></thead><tbody id="events"></tbody></table>
 </section>
-<footer>These traces were recorded by demo.py against a temporary SQLite database with a controlled clock. A lease reserves a job until its deadline. Rejected requests leave the event log unchanged.</footer>
+<footer id="footnote">These traces were recorded by demo.py against a temporary SQLite database with a controlled clock. A lease reserves a job until its deadline. Rejected requests leave the event log unchanged.</footer>
 </main>
 <script id="records" type="application/json">{"recovery":[{"t":0,"label":"A thumbnail job enters the queue.","state":"ready","worker":null,"attempt":0,"deadline":null,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0}]},{"t":1,"label":"Koi claims the job for five seconds.","state":"running","worker":"Koi","attempt":1,"deadline":6.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1}]},{"t":4,"label":"Koi stops responding. The active lease keeps Lynx from claiming the job.","state":"running","worker":"Koi","attempt":1,"deadline":6.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1}]},{"t":6,"label":"The lease expires. Lynx claims the same job on attempt two.","state":"running","worker":"Lynx","attempt":2,"deadline":11.0,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":6.0,"action":"expired","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":6.0,"action":"claimed","worker":"Lynx","attempt":2}]},{"t":7,"label":"Koi returns late. Its completion is rejected, preserving the new claim.","state":"running","worker":"Lynx","attempt":2,"deadline":11.0,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":6.0,"action":"expired","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":6.0,"action":"claimed","worker":"Lynx","attempt":2}]},{"t":9,"label":"Lynx finishes the thumbnail. The queue records completion.","state":"done","worker":null,"attempt":2,"deadline":null,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":6.0,"action":"expired","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":6.0,"action":"claimed","worker":"Lynx","attempt":2},{"seq":5,"job_id":1,"at":9.0,"action":"done","worker":"Lynx","attempt":2}]}],"retry":[{"t":0,"label":"A thumbnail job enters the queue.","state":"ready","worker":null,"attempt":0,"deadline":null,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0}]},{"t":1,"label":"Koi claims the job for five seconds.","state":"running","worker":"Koi","attempt":1,"deadline":6.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1}]},{"t":2,"label":"The first attempt fails. The queue waits one second.","state":"ready","worker":null,"attempt":1,"deadline":null,"available":3.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1}]},{"t":3,"label":"Lynx begins the second attempt.","state":"running","worker":"Lynx","attempt":2,"deadline":33.0,"available":3.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":3.0,"action":"claimed","worker":"Lynx","attempt":2}]},{"t":4,"label":"The delay doubles to two seconds.","state":"ready","worker":null,"attempt":2,"deadline":null,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":3.0,"action":"claimed","worker":"Lynx","attempt":2},{"seq":5,"job_id":1,"at":4.0,"action":"retry","worker":"Lynx","attempt":2}]},{"t":6,"label":"Koi takes the last allowed attempt.","state":"running","worker":"Koi","attempt":3,"deadline":36.0,"available":6.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":3.0,"action":"claimed","worker":"Lynx","attempt":2},{"seq":5,"job_id":1,"at":4.0,"action":"retry","worker":"Lynx","attempt":2},{"seq":6,"job_id":1,"at":6.0,"action":"claimed","worker":"Koi","attempt":3}]},{"t":8,"label":"The retry limit is reached. The job remains available for inspection.","state":"dead","worker":null,"attempt":3,"deadline":null,"available":8.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":2.0,"action":"retry","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":3.0,"action":"claimed","worker":"Lynx","attempt":2},{"seq":5,"job_id":1,"at":4.0,"action":"retry","worker":"Lynx","attempt":2},{"seq":6,"job_id":1,"at":6.0,"action":"claimed","worker":"Koi","attempt":3},{"seq":7,"job_id":1,"at":8.0,"action":"dead","worker":"Koi","attempt":3}]}],"renew":[{"t":0,"label":"A thumbnail job enters the queue.","state":"ready","worker":null,"attempt":0,"deadline":null,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0}]},{"t":1,"label":"Koi claims the job for five seconds.","state":"running","worker":"Koi","attempt":1,"deadline":6.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1}]},{"t":5,"label":"Koi extends the lease for a large thumbnail.","state":"running","worker":"Koi","attempt":1,"deadline":12.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":5.0,"action":"renewed","worker":"Koi","attempt":1}]},{"t":7,"label":"Lynx still cannot claim the job after the original deadline.","state":"running","worker":"Koi","attempt":1,"deadline":12.0,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":5.0,"action":"renewed","worker":"Koi","attempt":1}]},{"t":10,"label":"The original worker completes the job before the new deadline.","state":"done","worker":null,"attempt":1,"deadline":null,"available":0.0,"events":[{"seq":1,"job_id":1,"at":0.0,"action":"queued","worker":null,"attempt":0},{"seq":2,"job_id":1,"at":1.0,"action":"claimed","worker":"Koi","attempt":1},{"seq":3,"job_id":1,"at":5.0,"action":"renewed","worker":"Koi","attempt":1},{"seq":4,"job_id":1,"at":10.0,"action":"done","worker":"Koi","attempt":1}]}]}</script>
+<script type="text/plain" id="driver">
+from nightshift import Queue, LeaseLost
+from tempfile import TemporaryDirectory
+import json
+
+scratch = TemporaryDirectory()
+now = 0
+q = Queue(scratch.name + "/live.db", clock=lambda: now)
+job = q.enqueue("thumbnail:42", {"asset": "lake.svg"})
+claims = {}
+
+def act(action, worker):
+    global now
+    message = "The job is ready. Claim it as either worker."
+    try:
+        if action in ("1", "5"):
+            now += int(action)
+            expired = q.reap()
+            message = "A lease expired." if expired else "The clock advanced."
+        elif action == "claim":
+            token = q.claim(worker, lease=5)
+            if token is None:
+                message = "No job is available. Check the lease, retry time or final state."
+            else:
+                claims[worker] = token
+                message = f"{worker} claimed attempt {token.attempt} for five seconds."
+        elif action in ("complete", "extend", "fail"):
+            token = claims.get(worker)
+            if not token:
+                message = f"{worker} hasn't claimed a job yet."
+            elif action == "complete":
+                q.complete(token)
+                message = f"{worker} finished the job."
+            elif action == "extend":
+                claims[worker] = q.extend(token, seconds=5)
+                message = f"{worker} added five seconds to the lease."
+            else:
+                q.fail(token, "decoder unavailable")
+                message = f"{worker} reported a failed attempt."
+    except LeaseLost:
+        message = f"Rejected. {worker}'s claim is no longer valid."
+    row = q.snapshot(job)
+    return json.dumps(dict(t=now, label=message, state=row['state'], worker=row['worker'],
+                           attempt=row['attempts'], deadline=row['deadline'],
+                           available=row['available'], events=row['events']))
+</script>
 <script>
 const traces=JSON.parse(document.getElementById('records').textContent);
 const $=name=>document.getElementById(name);
@@ -55,7 +115,7 @@ let mode='recovery',cursor=3;
 function show(){
   const trace=traces[mode],step=trace[cursor];
   tabs.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===mode)));
-  $('position').textContent='Step '+(cursor+1)+' / '+trace.length+' · T+'+step.t+'s';
+  $('position').textContent=(mode==='live'?'Live queue':'Step '+(cursor+1)+' / '+trace.length)+' · T+'+step.t+'s';
   $('caption').textContent=step.label;
   $('steps').replaceChildren();
   trace.forEach((entry,i)=>{
@@ -86,10 +146,84 @@ function show(){
   $('back').disabled=cursor===0;
   $('next').disabled=cursor===trace.length-1;
 }
-for(const button of tabs)button.onclick=()=>{mode=button.dataset.mode;cursor=0;show()};
+for(const button of tabs)button.onclick=()=>{mode=button.dataset.mode;cursor=0;redraw()};
 $('next').onclick=()=>{cursor++;show()};
 $('back').onclick=()=>{cursor--;show()};
 $('restart').onclick=()=>{cursor=0;show()};
-show();
+// Loading the actual Python queue is optional. The replay works offline.
+let py, action, loading=false;
+const start=$('live'), notice=$('notice');
+function redraw(){
+  const active=mode==='live';
+  $('kind').textContent=active?'PYTHON / SQLITE · LIVE QUEUE':'PYTHON / SQLITE · RECORDED RUN';
+  $('clock').hidden=!active;
+  $('playback').hidden=active;
+  $('steps').hidden=active;
+  $('footnote').hidden=active;
+  start.setAttribute('aria-pressed',String(active));
+  notice.textContent=active?'This temporary database runs in your tab. Claim the job, advance time by 5 seconds and try the other worker.':'';
+  show();
+}
+function runAction(op,worker=''){
+  try{
+    const step=JSON.parse(action(op,worker));
+    traces.live=[step];
+    mode='live';
+    cursor=0;
+    redraw();
+  }catch(error){
+    notice.textContent='Could not run this action. Try a new job. '+error.message.split('\n')[0];
+  }
+}
+function resetQueue(){
+  if(action)action.destroy();
+  py.runPython($('driver').textContent);
+  action=py.globals.get('act');
+  runAction('begin');
+}
+start.onclick=async()=>{
+  if(loading)return;
+  if(action){mode='live';cursor=0;redraw();return}
+  if(location.protocol==='file:'){
+    notice.textContent='Open the online version to use the live queue. All three replays work offline.';
+    return;
+  }
+  loading=true;
+  start.disabled=true;
+  notice.textContent='Loading Python and SQLite in your browser. The first visit can take a moment.';
+  try{
+    const indexURL='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
+    const [lib,response]=await Promise.all([import(indexURL+'pyodide.mjs'),fetch('./nightshift.py')]);
+    if(!response.ok)throw Error('Queue file unavailable');
+    py=await lib.loadPyodide({indexURL});
+    py.FS.writeFile('nightshift.py',await response.text(),{encoding:'utf8'});
+    if(!py.runPython("import importlib.util; importlib.util.find_spec('sqlite3') is not None"))
+      await py.loadPackage('sqlite3');
+    resetQueue();
+    start.textContent='Live queue';
+  }catch(error){
+    notice.textContent='Could not start Python. Check your connection and retry, or choose a recorded scenario. '+error.message.slice(0,200);
+    action=null;
+  }finally{
+    start.disabled=false;
+    loading=false;
+  }
+};
+for(const worker of ['Koi','Lynx']){
+  const group=document.createElement('div');
+  group.className='buttons';
+  for(const [name,op] of [['Claim as','claim'],['Finish as','complete'],['Extend as','extend'],['Fail as','fail']]){
+    const b=document.createElement('button');
+    b.textContent=name+' '+worker;
+    b.onclick=()=>runAction(op,worker);
+    group.append(b);
+  }
+  $('actions').append(group);
+}
+$('second').onclick=()=>runAction('1');
+$('advance').onclick=()=>runAction('5');
+$('fresh').onclick=resetQueue;
+
+redraw();
 </script>
 </body></html>
